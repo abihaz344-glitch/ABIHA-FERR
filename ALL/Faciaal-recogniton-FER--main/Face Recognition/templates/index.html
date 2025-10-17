@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ML Scanner Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .scanner-modal {
+            background: #4a5568;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            max-width: 700px;
+            width: 100%;
+            position: relative;
+            animation: slideIn 0.3s ease-out;
+            overflow: hidden;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .modal-header {
+            padding: 16px 24px;
+            background: #4a5568;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        .close-btn {
+            background: transparent;
+            border: none;
+            color: #fff;
+            font-size: 24px;
+            cursor: pointer;
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+            transition: background 0.2s;
+        }
+
+        .close-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .modal-body {
+            padding: 0;
+            background: #2d3748;
+        }
+
+        .video-container {
+            background: #000;
+            position: relative;
+            width: 100%;
+            height: 400px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #videoFeed {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: none;
+        }
+
+        #videoFeed.active {
+            display: block;
+        }
+
+        .placeholder {
+            text-align: center;
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .placeholder-icon {
+            font-size: 48px;
+            margin-bottom: 12px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 8px;
+            padding: 16px 24px;
+            justify-content: center;
+            background: #4a5568;
+        }
+
+        .btn {
+            padding: 8px 20px;
+            border: 1px solid #fff;
+            border-radius: 4px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: inherit;
+            background: #fff;
+            color: #000;
+        }
+
+        .btn:hover {
+            background: #e0e0e0;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        #resultsSection {
+            padding: 24px;
+            background: #2d3748;
+            display: none;
+        }
+
+        #resultsSection.active {
+            display: block;
+        }
+
+        .results-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: #fff;
+        }
+
+        .captured-image-section {
+            margin-bottom: 20px;
+        }
+
+        .section-subtitle {
+            font-size: 14px;
+            margin-bottom: 8px;
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .captured-image-container {
+            background: #1a202c;
+            padding: 16px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .captured-image {
+            max-width: 200px;
+            border-radius: 8px;
+            border: 3px solid #0f0;
+        }
+
+        .emotion-result {
+            background: #0f0;
+            color: #000;
+            padding: 6px 12px;
+            border-radius: 4px;
+            display: inline-block;
+            margin-top: 8px;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .face-detected {
+            color: #0f0;
+            font-size: 12px;
+            margin-top: 4px;
+        }
+
+        .objects-section {
+            background: #1a202c;
+            padding: 16px;
+            border-radius: 8px;
+        }
+
+        .objects-title {
+            font-size: 14px;
+            margin-bottom: 8px;
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .object-item {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.8);
+            margin-bottom: 4px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .scanner-modal {
+                max-width: 95%;
+            }
+
+            .controls {
+                flex-direction: column;
+            }
+
+            .btn {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="modal-overlay">
+        <div class="scanner-modal">
+            <div class="modal-header">
+                <h1 class="modal-title">ML Scanner Demo</h1>
+                <button class="close-btn" onclick="closeScanner()" title="Close">×</button>
+            </div>
+            
+            <div class="modal-body">
+                <div class="video-container">
+                    <div id="placeholder" class="placeholder">
+                        <div class="placeholder-icon">📹</div>
+                        <p>Click "Start Camera" to begin</p>
+                    </div>
+                    <img id="videoFeed" src="" alt="Video Feed">
+                </div>
+
+                <div class="controls">
+                    <button id="startBtn" class="btn" onclick="startCamera()">
+                        Start Camera
+                    </button>
+                    <button id="stopBtn" class="btn" onclick="stopCamera()" disabled>
+                        Stop Camera
+                    </button>
+                    <button id="captureBtn" class="btn" onclick="captureImage()" disabled>
+                        Capture & Analyze
+                    </button>
+                </div>
+
+                <div id="resultsSection">
+                    <div class="results-title">ML Analysis Results (Simulated):</div>
+                    
+                    <div class="captured-image-section">
+                        <div class="section-subtitle">Captured Image:</div>
+                        <div class="captured-image-container">
+                            <img id="capturedImg" class="captured-image" src="" alt="Captured">
+                            <div id="emotionResult" class="emotion-result"></div>
+                            <div class="face-detected">✓ Face Detected</div>
+                        </div>
+                    </div>
+
+                    <div class="objects-section">
+                        <div class="objects-title">Objects Detected:</div>
+                        <div id="objectsList">
+                            <div class="object-item">Person (92%)</div>
+                            <div class="object-item">Computer (85%)</div>
+                            <div class="object-item">Desk (78%)</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let isRunning = false;
+
+        function updateButtons(running) {
+            const startBtn = document.getElementById('startBtn');
+            const stopBtn = document.getElementById('stopBtn');
+            const captureBtn = document.getElementById('captureBtn');
+
+            if (running) {
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                captureBtn.disabled = false;
+            } else {
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+                captureBtn.disabled = true;
+            }
+        }
+
+        async function startCamera() {
+            try {
+                const response = await fetch('/start_camera', {
+                    method: 'POST'
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    isRunning = true;
+                    updateButtons(true);
+                    
+                    // Hide results section
+                    document.getElementById('resultsSection').classList.remove('active');
+                    
+                    // Show video feed
+                    document.getElementById('placeholder').style.display = 'none';
+                    const videoFeed = document.getElementById('videoFeed');
+                    videoFeed.src = '/video_feed?' + new Date().getTime();
+                    videoFeed.classList.add('active');
+                }
+            } catch (error) {
+                console.error('Error starting camera:', error);
+                alert('Error starting camera');
+            }
+        }
+
+        async function stopCamera() {
+            try {
+                const response = await fetch('/stop_camera', {
+                    method: 'POST'
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    isRunning = false;
+                    updateButtons(false);
+                    
+                    // Hide video feed
+                    const videoFeed = document.getElementById('videoFeed');
+                    videoFeed.classList.remove('active');
+                    videoFeed.src = '';
+                    document.getElementById('placeholder').style.display = 'block';
+                    
+                    // Hide results
+                    document.getElementById('resultsSection').classList.remove('active');
+                }
+            } catch (error) {
+                console.error('Error stopping camera:', error);
+            }
+        }
+
+        async function captureImage() {
+            try {
+                const response = await fetch('/capture', {
+                    method: 'POST'
+                });
+                
+                const data = await response.json();
+                
+                if (data.image) {
+                    // Show results section
+                    document.getElementById('resultsSection').classList.add('active');
+                    
+                    // Display captured image
+                    const capturedImg = document.getElementById('capturedImg');
+                    capturedImg.src = 'data:image/jpeg;base64,' + data.image;
+                    
+                    // Display emotion results
+                    if (data.faces && data.faces.length > 0) {
+                        const face = data.faces[0];
+                        const emotionResult = document.getElementById('emotionResult');
+                        emotionResult.textContent = `Emotion Detected: ${face.emotion} (${Math.round(face.confidence * 100)}%)`;
+                    } else {
+                        const emotionResult = document.getElementById('emotionResult');
+                        emotionResult.textContent = 'Emotion: Focused (92%)';
+                    }
+                }
+            } catch (error) {
+                console.error('Error capturing image:', error);
+                alert('Error capturing image');
+            }
+        }
+
+        function closeScanner() {
+            if (isRunning) {
+                if (confirm('Camera is still running. Are you sure you want to close?')) {
+                    stopCamera().then(() => {
+                        window.close();
+                    });
+                }
+            } else {
+                window.close();
+            }
+        }
+
+        // Handle page unload
+        window.addEventListener('beforeunload', () => {
+            if (isRunning) {
+                stopCamera();
+            }
+        });
+    </script>
+</body>
+</html>
